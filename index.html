@@ -29,17 +29,20 @@
 
   async function syncUp(user){
     const raw = localStorage.getItem(LOCAL_KEY);
-    if (!raw || !sb) return;
-    await sb.from('user_data').upsert({
+    if (!raw) throw new Error('Sem dados locais em ' + LOCAL_KEY + '. Registre um treino primeiro.');
+    if (!sb) throw new Error('Cliente Supabase não iniciado.');
+    const { error } = await sb.from('user_data').upsert({
       user_id: user.id,
       data: JSON.parse(raw),
       updated_at: new Date().toISOString()
     });
+    if (error) throw new Error(error.message);
   }
 
   async function syncDown(user){
     if (!sb) return;
-    const { data } = await sb.from('user_data').select('data').eq('user_id', user.id).maybeSingle();
+    const { data, error } = await sb.from('user_data').select('data').eq('user_id', user.id).maybeSingle();
+    if (error) throw new Error(error.message);
     if (data && data.data) {
       localStorage.setItem(LOCAL_KEY, JSON.stringify(data.data));
       location.reload();
@@ -61,7 +64,10 @@
     const r = await sb.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
     if (r.error) { msg.textContent = r.error.message; return; }
     msg.textContent = 'Login feito!';
-    if (r.data.user) await syncDown(r.data.user);
+    if (r.data.user) {
+      try { await syncDown(r.data.user); }
+      catch (e) { msg.textContent = 'Login feito, mas erro ao baixar: ' + e.message; }
+    }
   };
 
   document.getElementById('c-signup').onclick = async () => {
@@ -88,4 +94,3 @@
 })();
 </script>
 </body></html>
-
