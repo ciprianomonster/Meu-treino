@@ -1,22 +1,66 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><link rel="manifest" href="./manifest.json"><title>Hipertrofia | Meu Treino</title><style>:root{font-family:system-ui,Arial;color:#e9f0fa;background:#0b1220}*{box-sizing:border-box}body{margin:0}main{max-width:760px;margin:auto;padding:18px 14px 80px}header{display:flex;justify-content:space-between;align-items:center;gap:10px}h1{font-size:24px;margin:8px 0}h2{font-size:19px}p,.muted{color:#9eb0c8}.card{background:#172236;border:1px solid #2b3a50;border-radius:16px;padding:15px;margin:12px 0}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.grow{flex:1}button,input,select{font:inherit;border-radius:10px;padding:11px;border:1px solid #46546a}button{background:#33445e;color:white;cursor:pointer}button.primary{background:#24a879;color:#061a15;border-color:#24a879;font-weight:750}button.danger{background:#713746}input,select{background:#101a2b;color:#fff;min-width:0}input[type=number]{width:90px}.small{font-size:13px;padding:7px 10px}.tabs{display:flex;gap:8px;overflow:auto;margin:16px 0}.tabs button.active{background:#24a879;color:#071a13}.set{border-top:1px solid #344158;padding:12px 0;display:flex;align-items:center;gap:7px;flex-wrap:wrap}.set.done{opacity:.55}.pill{background:#283c51;border-radius:30px;padding:5px 9px;font-size:12px}.timer{position:sticky;bottom:8px;background:#0f594b;border:1px solid #40b89c;padding:13px;border-radius:14px;box-shadow:0 4px 22px #0008;display:none;align-items:center;gap:12px;justify-content:space-between}.timer strong{font-size:25px}label{display:block;margin:8px 0;color:#c3d0e2}label input{display:block;width:100%;margin-top:5px}button:focus-visible,input:focus-visible{outline:3px solid #ffd76a}.notice{font-size:12px}#msg{color:#fbd17c}a{color:#7bdfc2}</style></head><body><main><header><div><div class="muted">MEU TREINO</div><h1>💪 Hipertrofia</h1></div><button class="small" id="backup">Exportar dados</button></header><p class="notice">Treinos iniciais sugeridos e totalmente editáveis. Os dados ficam salvos neste navegador, neste dispositivo.</p><nav class="tabs" id="tabs"><button data-page="treino" class="active">Treinar</button><button data-page="editar">Editar treinos</button><button data-page="historico">Histórico</button><button data-page="dados">Dados</button></nav><section id="content"></section><div id="msg" role="status"></div><div class="timer" id="timer"><span>Descanso<br><strong id="clock">01:30</strong></span><div class="row"><button id="plus" class="small">+30s</button><button id="skip" class="small">Encerrar</button></div></div></main><script>
-(()=>{'use strict';const KEY='hipertrofia-v1';const seed=[{name:'A • Superior',ex:[['Supino reto',3,8,12,120],['Puxada alta',3,8,12,120],['Remada sentada',3,8,12,120],['Desenvolvimento',3,8,12,90],['Elevação lateral',3,12,15,75],['Tríceps na polia',3,10,15,75],['Rosca direta',3,10,15,75]]},{name:'B • Inferior',ex:[['Agachamento',3,6,10,150],['Leg press',3,10,12,120],['Mesa flexora',3,10,15,90],['Cadeira extensora',3,10,15,90],['Panturrilha',4,10,15,75]]},{name:'C • Superior',ex:[['Supino inclinado',3,8,12,120],['Remada unilateral',3,8,12,120],['Puxada neutra',3,8,12,120],['Crucifixo máquina',3,10,15,75],['Elevação lateral',3,12,15,75],['Rosca martelo',3,10,15,75],['Tríceps francês',3,10,15,75]]},{name:'D • Inferior',ex:[['Levantamento terra romeno',3,8,12,150],['Agachamento búlgaro',3,8,12,120],['Cadeira flexora',3,10,15,90],['Cadeira extensora',3,10,15,90],['Panturrilha sentado',4,10,15,75]]}].map(t=>({name:t.name,ex:t.ex.map(e=>({name:e[0],sets:e[1],min:e[2],max:e[3],rest:e[4]}))}));let state;try{state=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!state||!Array.isArray(state.workouts))state={workouts:seed,history:[],draft:{}};state.history ||= [];state.draft ||= {};let page='treino',selected=0,end=0,interval=null;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function save(){localStorage.setItem(KEY,JSON.stringify(state))}function note(t){$('#msg').textContent=t;setTimeout(()=>$('#msg').textContent='',3500)}function current(){return state.workouts[selected]}function key(i,j){return selected+'-'+i+'-'+j}function last(name){for(let a=state.history.length-1;a>=0;a--){let s=state.history[a].sets.find(x=>x.name===name);if(s)return s}return null}function render(){document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));const c=$('#content');if(page==='treino'){let t=current();if(!t){c.innerHTML='<p>Crie um treino na aba Editar.</p>';return}c.innerHTML='<div class="card"><label>Treino<select id="choose">'+state.workouts.map((w,i)=>`<option value="${i}" ${i===selected?'selected':''}>${esc(w.name)}</option>`).join('')+'</select></label><button class="primary" id="finish">Finalizar treino e salvar</button></div>'+t.ex.map((e,i)=>{let previous=last(e.name);return `<article class="card"><h2>${esc(e.name)}</h2><p>${e.sets} séries • ${e.min}–${e.max} repetições • descanso ${e.rest}s${previous?`<br>Última série registrada: ${previous.kg} kg × ${previous.reps} reps`:''}</p>`+Array.from({length:e.sets},(_,j)=>{let d=state.draft[key(i,j)]||{};return `<div class="set ${d.done?'done':''}"><span class="pill">${j+1}ª</span><input aria-label="Carga em quilos, série ${j+1}" placeholder="kg" type="number" min="0" max="2000" step="0.5" data-field="kg" data-i="${i}" data-j="${j}" value="${esc(d.kg??'')}"><input aria-label="Repetições, série ${j+1}" placeholder="reps" type="number" min="1" max="200" step="1" data-field="reps" data-i="${i}" data-j="${j}" value="${esc(d.reps??'')}"><button class="${d.done?'':'primary'} small" data-done="${i},${j}">${d.done?'↩ Refazer':'✓ Concluir'}</button></div>`}).join('')+'</article>'}).join('');$('#choose').onchange=e=>{selected=+e.target.value;render()};$('#finish').onclick=finish;c.querySelectorAll('[data-field]').forEach(inp=>inp.onchange=()=>{let k=key(inp.dataset.i,inp.dataset.j);state.draft[k]||={};state.draft[k][inp.dataset.field]=inp.value;save()});c.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{let [i,j]=b.dataset.done.split(',').map(Number),k=key(i,j),d=state.draft[k]||{};if(d.done){d.done=false;state.draft[k]=d;save();render();return}if(d.kg===''||d.kg==null||!Number.isFinite(+d.kg)||+d.kg<0||+d.kg>2000||!Number.isInteger(+d.reps)||+d.reps<1||+d.reps>200){note('Informe carga válida (0 a 2000 kg) e repetições (1 a 200).');return}d.done=true;state.draft[k]=d;save();startTimer(t.ex[i].rest);render()})}else if(page==='editar'){c.innerHTML='<button class="primary" id="addWorkout">+ Novo treino</button>'+state.workouts.map((t,i)=>`<article class="card"><div class="row"><input class="grow" aria-label="Nome do treino" data-rename="${i}" value="${esc(t.name)}"><button class="danger small" data-delete-workout="${i}">Excluir</button></div>`+t.ex.map((e,j)=>`<div class="card"><label>Exercício<input data-ex="${i},${j},name" value="${esc(e.name)}"></label><div class="row">${[['sets','Séries'],['min','Reps mín.'],['max','Reps máx.'],['rest','Descanso (s)']].map(([field,label])=>`<label>${label}<input type="number" min="1" max="600" data-ex="${i},${j},${field}" value="${e[field]}"></label>`).join('')}</div><button class="danger small" data-remove="${i},${j}">Excluir exercício</button></div>`).join('')+`<button class="small" data-add="${i}">+ Exercício</button></article>`).join('');$('#addWorkout').onclick=()=>{state.workouts.push({name:'Novo treino',ex:[]});save();render()};c.querySelectorAll('[data-rename]').forEach(x=>x.onchange=()=>{state.workouts[+x.dataset.rename].name=x.value.trim()||'Treino';save()});c.querySelectorAll('[data-ex]').forEach(x=>x.onchange=()=>{let [i,j,f]=x.dataset.ex.split(',');let v=f==='name'?x.value.trim():Math.round(+x.value);if(f!=='name'&&(!Number.isFinite(v)||v<1||v>600)){note('Use valores entre 1 e 600.');render();return}state.workouts[i].ex[j][f]=v;save()});c.querySelectorAll('[data-add]').forEach(x=>x.onclick=()=>{state.workouts[+x.dataset.add].ex.push({name:'Novo exercício',sets:3,min:8,max:12,rest:90});save();render()});c.querySelectorAll('[data-remove]').forEach(x=>x.onclick=()=>{let[i,j]=x.dataset.remove.split(',').map(Number);if(confirm('Excluir exercício?')){state.workouts[i].ex.splice(j,1);state.draft={};save();render()}});c.querySelectorAll('[data-delete-workout]').forEach(x=>x.onclick=()=>{if(confirm('Excluir treino e sua configuração?')){state.workouts.splice(+x.dataset.deleteWorkout,1);selected=0;state.draft={};save();render()}})}else if(page==='historico'){c.innerHTML='<h2>Treinos concluídos</h2>'+(state.history.length?state.history.slice().reverse().map(h=>`<article class="card"><strong>${esc(h.name)}</strong><p>${new Date(h.date).toLocaleString('pt-BR')} • ${h.sets.length} séries</p><details><summary>Ver séries</summary>${h.sets.map(s=>`<p>${esc(s.name)}: ${s.kg} kg × ${s.reps}</p>`).join('')}</details></article>`).join(''):'<p>Nenhum treino finalizado ainda.</p>')}else{c.innerHTML='<article class="card"><h2>Backup e restauração</h2><p>Exporte seus dados regularmente. Os registros são locais e podem desaparecer ao limpar os dados do navegador.</p><button id="export">Exportar JSON</button><label>Importar backup<input id="import" type="file" accept="application/json,.json"></label></article><article class="card"><h2>Sobre os treinos</h2><p>Divisão superior/inferior ilustrativa e editável, não uma ficha oficial do Coach Renan Morais. Ajuste volume, frequência e exercícios conforme sua condição e orientação profissional.</p><a href="https://www.youtube.com/@personalrenanmorais" target="_blank" rel="noopener">Canal Coach Renan Morais</a></article>';$('#export').onclick=exportData;$('#import').onchange=async e=>{try{let o=JSON.parse(await e.target.files[0].text());if(!Array.isArray(o.workouts)||!Array.isArray(o.history)||!o.workouts.every(w=>typeof w.name==='string'&&Array.isArray(w.ex)))throw Error();if(confirm('Substituir todos os dados atuais pelo backup?')){state={workouts:o.workouts,history:o.history,draft:{}};selected=0;save();render()}}catch{note('Arquivo de backup inválido.')}}}}function finish(){let sets=[];current().ex.forEach((e,i)=>{for(let j=0;j<e.sets;j++){let d=state.draft[key(i,j)];if(d?.done)sets.push({name:e.name,kg:+d.kg,reps:+d.reps})}});if(!sets.length){note('Conclua ao menos uma série.');return}if(!confirm(`Salvar ${sets.length} séries concluídas e encerrar o treino?`))return;state.history.push({name:current().name,date:new Date().toISOString(),sets});Object.keys(state.draft).filter(k=>k.startsWith(selected+'-')).forEach(k=>delete state.draft[k]);save();stopTimer();note('Treino salvo!');page='historico';render()}function startTimer(sec){end=Date.now()+sec*1000;$('#timer').style.display='flex';tick();clearInterval(interval);interval=setInterval(tick,300)}function tick(){let remain=Math.max(0,Math.ceil((end-Date.now())/1000));$('#clock').textContent=String(Math.floor(remain/60)).padStart(2,'0')+':'+String(remain%60).padStart(2,'0');if(remain===0){stopTimer();note('Descanso encerrado!');if(navigator.vibrate)navigator.vibrate([200,100,200])}}function stopTimer(){clearInterval(interval);$('#timer').style.display='none'}function exportData(){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.href=url;a.download='backup-hipertrofia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('#backup').onclick=exportData;$('#plus').onclick=()=>{end+=30000;tick()};$('#skip').onclick=stopTimer;document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;render()});render()})();
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><link rel="manifest" href="./manifest.json"><title>Hipertrofia | Meu Treino</title><style>:root{font-family:system-ui,Arial;color:#e9f0fa;background:#0b1220}*{box-sizing:border-box}body{margin:0}main{max-width:760px;margin:auto;padding:18px 14px 80px}header{display:flex;justify-content:space-between;align-items:center;gap:10px}h1{font-size:24px;margin:8px 0}h2{font-size:19px;margin:0 0 6px}p,.muted{color:#9eb0c8}.card{background:#172236;border:1px solid #2b3a50;border-radius:16px;padding:15px;margin:12px 0}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.between{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.grow{flex:1}button,input,select{font:inherit;border-radius:10px;padding:11px;border:1px solid #46546a}button{background:#33445e;color:white;cursor:pointer}button.primary{background:#24a879;color:#061a15;border-color:#24a879;font-weight:750}button.danger{background:#713746}input,select{background:#101a2b;color:#fff;min-width:0}input[type=number]{width:90px}.small{font-size:13px;padding:7px 10px}.tabs{display:flex;gap:8px;overflow:auto;margin:16px 0}.tabs button.active{background:#24a879;color:#071a13}.set{border-top:1px solid #344158;padding:12px 0;display:flex;align-items:center;gap:7px;flex-wrap:wrap}.set.done{opacity:.55}.pill{background:#283c51;border-radius:30px;padding:5px 9px;font-size:12px}.timer{position:sticky;bottom:8px;background:#0f594b;border:1px solid #40b89c;padding:13px;border-radius:14px;box-shadow:0 4px 22px #0008;display:none;align-items:center;gap:12px;justify-content:space-between}.timer strong{font-size:25px}label{display:block;margin:8px 0;color:#c3d0e2}label input{display:block;width:100%;margin-top:5px}button:focus-visible,input:focus-visible{outline:3px solid #ffd76a}.notice{font-size:12px}#msg{color:#fbd17c}a{color:#7bdfc2}.media-modal{display:none;position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:16px}.media-box{background:#111827;color:#f9fafb;border:1px solid #374151;border-radius:14px;padding:16px;width:100%;max-width:460px;text-align:center}.media-box img,.media-box video{max-width:100%;max-height:60vh;border-radius:10px;margin:10px 0}</style></head><body><main><header><div><div class="muted">MEU TREINO</div><h1>💪 Hipertrofia</h1></div><button class="small" id="backup">Exportar dados</button></header><p class="notice">Treinos iniciais sugeridos e totalmente editáveis. Os dados ficam salvos neste navegador, neste dispositivo.</p><nav class="tabs" id="tabs"><button data-page="treino" class="active">Treinar</button><button data-page="editar">Editar treinos</button><button data-page="historico">Histórico</button><button data-page="dados">Dados</button></nav><section id="content"></section><div id="msg" role="status"></div><div class="timer" id="timer"><span>Descanso<br><strong id="clock">01:30</strong></span><div class="row"><button id="plus" class="small">+30s</button><button id="skip" class="small">Encerrar</button></div></div></main>
+
+<div id="media-modal" class="media-modal">
+  <div class="media-box">
+    <h3 id="media-title" style="margin:0 0 8px;font-size:17px"></h3>
+    <div id="media-content"></div>
+    <div class="row" style="justify-content:center;margin-top:10px">
+      <a id="media-open" href="#" target="_blank" rel="noopener" style="padding:8px 12px;border-radius:8px;background:#2563eb;color:#fff;text-decoration:none;font-size:13px">Abrir link externo</a>
+      <button id="media-close" class="small">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(()=>{'use strict';const KEY='hipertrofia-v1';const seed=[{name:'A • Superior',ex:[['Supino reto',3,8,12,120],['Puxada alta',3,8,12,120],['Remada sentada',3,8,12,120],['Desenvolvimento',3,8,12,90],['Elevação lateral',3,12,15,75],['Tríceps na polia',3,10,15,75],['Rosca direta',3,10,15,75]]},{name:'B • Inferior',ex:[['Agachamento',3,6,10,150],['Leg press',3,10,12,120],['Mesa flexora',3,10,15,90],['Cadeira extensora',3,10,15,90],['Panturrilha',4,10,15,75]]},{name:'C • Superior',ex:[['Supino inclinado',3,8,12,120],['Remada unilateral',3,8,12,120],['Puxada neutra',3,8,12,120],['Crucifixo máquina',3,10,15,75],['Elevação lateral',3,12,15,75],['Rosca martelo',3,10,15,75],['Tríceps francês',3,10,15,75]]},{name:'D • Inferior',ex:[['Levantamento terra romeno',3,8,12,150],['Agachamento búlgaro',3,8,12,120],['Cadeira flexora',3,10,15,90],['Cadeira extensora',3,10,15,90],['Panturrilha sentado',4,10,15,75]]}].map(t=>({name:t.name,ex:t.ex.map(e=>({name:e[0],sets:e[1],min:e[2],max:e[3],rest:e[4],media:''}))}));let state;try{state=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!state||!Array.isArray(state.workouts))state={workouts:seed,history:[],draft:{}};state.history ||= [];state.draft ||= {};let page='treino',selected=0,end=0,interval=null;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function save(){localStorage.setItem(KEY,JSON.stringify(state))}function note(t){$('#msg').textContent=t;setTimeout(()=>$('#msg').textContent='',3500)}function current(){return state.workouts[selected]}function key(i,j){return selected+'-'+i+'-'+j}function last(name){for(let a=state.history.length-1;a>=0;a--){let s=state.history[a].sets.find(x=>x.name===name);if(s)return s}return null}
+
+function openMedia(name, url){
+  if(!url) return;
+  const modal = $('#media-modal');
+  const title = $('#media-title');
+  const box = $('#media-content');
+  const link = $('#media-open');
+  title.textContent = name;
+  link.href = url;
+  box.innerHTML = '';
+  const clean = url.split('?')[0].toLowerCase();
+  if(/\.(mp4|webm|mov)$/.test(clean)){
+    box.innerHTML = `<video src="${esc(url)}" controls autoplay loop muted playsinline></video>`;
+  } else if(/\.(gif|jpg|jpeg|png|webp)$/.test(clean)){
+    box.innerHTML = `<img src="${esc(url)}" alt="${esc(name)}">`;
+  } else {
+    box.innerHTML = `<p class="muted" style="font-size:13px">Toque no botão abaixo para abrir o vídeo/imagem de execução.</p>`;
+  }
+  modal.style.display = 'flex';
+}
+$('#media-close').onclick = () => { $('#media-modal').style.display = 'none'; $('#media-content').innerHTML = ''; };
+$('#media-modal').onclick = e => { if(e.target.id === 'media-modal') $('#media-close').onclick(); };
+
+function render(){document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));const c=$('#content');if(page==='treino'){let t=current();if(!t){c.innerHTML='<p>Crie um treino na aba Editar.</p>';return}c.innerHTML='<div class="card"><label>Treino<select id="choose">'+state.workouts.map((w,i)=>`<option value="${i}" ${i===selected?'selected':''}>${esc(w.name)}</option>`).join('')+'</select></label><button class="primary" id="finish">Finalizar treino e salvar</button></div>'+t.ex.map((e,i)=>{let previous=last(e.name);let mediaBtn=e.media?`<button class="small" data-media="${i}" title="Ver execução">🎬 Ver execução</button>`:'';return `<article class="card"><div class="between"><h2>${esc(e.name)}</h2>${mediaBtn}</div><p>${e.sets} séries • ${e.min}–${e.max} repetições • descanso ${e.rest}s${previous?`<br>Última série registrada: ${previous.kg} kg × ${previous.reps} reps`:''}</p>`+Array.from({length:e.sets},(_,j)=>{let d=state.draft[key(i,j)]||{};return `<div class="set ${d.done?'done':''}"><span class="pill">${j+1}ª</span><input aria-label="Carga em quilos, série ${j+1}" placeholder="kg" type="number" min="0" max="2000" step="0.5" data-field="kg" data-i="${i}" data-j="${j}" value="${esc(d.kg??'')}"><input aria-label="Repetições, série ${j+1}" placeholder="reps" type="number" min="1" max="200" step="1" data-field="reps" data-i="${i}" data-j="${j}" value="${esc(d.reps??'')}"><button class="${d.done?'':'primary'} small" data-done="${i},${j}">${d.done?'↩ Refazer':'✓ Concluir'}</button></div>`}).join('')+'</article>'}).join('');$('#choose').onchange=e=>{selected=+e.target.value;render()};$('#finish').onclick=finish;c.querySelectorAll('[data-media]').forEach(b=>b.onclick=()=>{let ex=t.ex[+b.dataset.media];openMedia(ex.name,ex.media)});c.querySelectorAll('[data-field]').forEach(inp=>inp.onchange=()=>{let k=key(inp.dataset.i,inp.dataset.j);state.draft[k]||={};state.draft[k][inp.dataset.field]=inp.value;save()});c.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{let [i,j]=b.dataset.done.split(',').map(Number),k=key(i,j),d=state.draft[k]||{};if(d.done){d.done=false;state.draft[k]=d;save();render();return}if(d.kg===''||d.kg==null||!Number.isFinite(+d.kg)||+d.kg<0||+d.kg>2000||!Number.isInteger(+d.reps)||+d.reps<1||+d.reps>200){note('Informe carga válida (0 a 2000 kg) e repetições (1 a 200).');return}d.done=true;state.draft[k]=d;save();startTimer(t.ex[i].rest);render()})}else if(page==='editar'){c.innerHTML='<button class="primary" id="addWorkout">+ Novo treino</button>'+state.workouts.map((t,i)=>`<article class="card"><div class="row"><input class="grow" aria-label="Nome do treino" data-rename="${i}" value="${esc(t.name)}"><button class="danger small" data-delete-workout="${i}">Excluir</button></div>`+t.ex.map((e,j)=>`<div class="card"><label>Exercício<input data-ex="${i},${j},name" value="${esc(e.name)}"></label><label>Link GIF / Vídeo de execução (opcional)<input type="url" placeholder="https://..." data-ex="${i},${j},media" value="${esc(e.media||'')}"></label><div class="row">${[['sets','Séries'],['min','Reps mín.'],['max','Reps máx.'],['rest','Descanso (s)']].map(([field,label])=>`<label>${label}<input type="number" min="1" max="600" data-ex="${i},${j},${field}" value="${e[field]}"></label>`).join('')}</div><button class="danger small" data-remove="${i},${j}">Excluir exercício</button></div>`).join('')+`<button class="small" data-add="${i}">+ Exercício</button></article>`).join('');$('#addWorkout').onclick=()=>{state.workouts.push({name:'Novo treino',ex:[]});save();render()};c.querySelectorAll('[data-rename]').forEach(x=>x.onchange=()=>{state.workouts[+x.dataset.rename].name=x.value.trim()||'Treino';save()});c.querySelectorAll('[data-ex]').forEach(x=>x.onchange=()=>{let [i,j,f]=x.dataset.ex.split(',');if(f==='name'||f==='media'){state.workouts[i].ex[j][f]=x.value.trim();save();return}let v=Math.round(+x.value);if(!Number.isFinite(v)||v<1||v>600){note('Use valores entre 1 e 600.');render();return}state.workouts[i].ex[j][f]=v;save()});c.querySelectorAll('[data-add]').forEach(x=>x.onclick=()=>{state.workouts[+x.dataset.add].ex.push({name:'Novo exercício',sets:3,min:8,max:12,rest:90,media:''});save();render()});c.querySelectorAll('[data-remove]').forEach(x=>x.onclick=()=>{let[i,j]=x.dataset.remove.split(',').map(Number);if(confirm('Excluir exercício?')){state.workouts[i].ex.splice(j,1);state.draft={};save();render()}});c.querySelectorAll('[data-delete-workout]').forEach(x=>x.onclick=()=>{if(confirm('Excluir treino e sua configuração?')){state.workouts.splice(+x.dataset.deleteWorkout,1);selected=0;state.draft={};save();render()}})}else if(page==='historico'){c.innerHTML='<h2>Treinos concluídos</h2>'+(state.history.length?state.history.slice().reverse().map(h=>`<article class="card"><strong>${esc(h.name)}</strong><p>${new Date(h.date).toLocaleString('pt-BR')} • ${h.sets.length} séries</p><details><summary>Ver séries</summary>${h.sets.map(s=>`<p>${esc(s.name)}: ${s.kg} kg × ${s.reps}</p>`).join('')}</details></article>`).join(''):'<p>Nenhum treino finalizado ainda.</p>')}else{c.innerHTML='<article class="card"><h2>Backup e restauração</h2><p>Exporte seus dados regularmente. Os registros são locais e podem desaparecer ao limpar os dados do navegador.</p><button id="export">Exportar JSON</button><label>Importar backup<input id="import" type="file" accept="application/json,.json"></label></article><article class="card"><h2>Sobre os treinos</h2><p>Divisão superior/inferior ilustrativa e editável, não uma ficha oficial do Coach Renan Morais. Ajuste volume, frequência e exercícios conforme sua condição e orientação profissional.</p><a href="https://www.youtube.com/@personalrenanmorais" target="_blank" rel="noopener">Canal Coach Renan Morais</a></article>';$('#export').onclick=exportData;$('#import').onchange=async e=>{try{let o=JSON.parse(await e.target.files[0].text());if(!Array.isArray(o.workouts)||!Array.isArray(o.history)||!o.workouts.every(w=>typeof w.name==='string'&&Array.isArray(w.ex)))throw Error();if(confirm('Substituir todos os dados atuais pelo backup?')){state={workouts:o.workouts,history:o.history,draft:{}};selected=0;save();render()}}catch{note('Arquivo de backup inválido.')}}}}function finish(){let sets=[];current().ex.forEach((e,i)=>{for(let j=0;j<e.sets;j++){let d=state.draft[key(i,j)];if(d?.done)sets.push({name:e.name,kg:+d.kg,reps:+d.reps})}});if(!sets.length){note('Conclua ao menos uma série.');return}if(!confirm(`Salvar ${sets.length} séries concluídas e encerrar o treino?`))return;state.history.push({name:current().name,date:new Date().toISOString(),sets});Object.keys(state.draft).filter(k=>k.startsWith(selected+'-')).forEach(k=>delete state.draft[k]);save();stopTimer();note('Treino salvo!');page='historico';render()}function startTimer(sec){end=Date.now()+sec*1000;$('#timer').style.display='flex';tick();clearInterval(interval);interval=setInterval(tick,300)}function tick(){let remain=Math.max(0,Math.ceil((end-Date.now())/1000));$('#clock').textContent=String(Math.floor(remain/60)).padStart(2,'0')+':'+String(remain%60).padStart(2,'0');if(remain===0){stopTimer();note('Descanso encerrado!');if(navigator.vibrate)navigator.vibrate([200,100,200])}}function stopTimer(){clearInterval(interval);$('#timer').style.display='none'}function exportData(){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.href=url;a.download='backup-hipertrofia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}$('#backup').onclick=exportData;$('#plus').onclick=()=>{end+=30000;tick()};$('#skip').onclick=stopTimer;document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;render()});render()})();
 </script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js');}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <button id="cloud-btn" style="position:fixed;right:14px;bottom:14px;z-index:9999;background:#10b981;color:#fff;border:none;border-radius:999px;padding:10px 16px;font:600 14px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer">☁️ Nuvem</button>
 <div id="cloud-modal" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);align-items:center;justify-content:center;padding:16px">
   <div style="background:#111827;color:#f9fafb;border:1px solid #374151;border-radius:14px;padding:20px;width:100%;max-width:340px;font:14px system-ui,sans-serif">
     <h3 style="margin:0 0 12px;font-size:17px">Backup na Nuvem</h3>
-    <input id="c-email" type="email" placeholder="Seu e-mail" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:10px;border-radius:8px;border:1px solid #374151;background:#1f2937;color:#fff">
-    <input id="c-pass" type="password" placeholder="Sua senha (mín. 6 caracteres)" style="width:100%;box-sizing:border-box;margin-bottom:12px;padding:10px;border-radius:8px;border:1px solid #374151;background:#1f2937;color:#fff">
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button id="c-login" style="flex:1;padding:10px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:600">Entrar</button>
-      <button id="c-signup" style="flex:1;padding:10px;border:none;border-radius:8px;background:#10b981;color:#fff;font-weight:600">Criar conta</button>
+
+    <form id="c-auth-form" autocomplete="on">
+      <input id="c-email" name="email" type="email" autocomplete="email" placeholder="Seu e-mail" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:10px;border-radius:8px;border:1px solid #374151;background:#1f2937;color:#fff">
+      <input id="c-pass" name="password" type="password" autocomplete="current-password" placeholder="Sua senha (mín. 6 caracteres)" style="width:100%;box-sizing:border-box;margin-bottom:12px;padding:10px;border-radius:8px;border:1px solid #374151;background:#1f2937;color:#fff">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="c-login" type="submit" style="flex:1;padding:10px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:600">Entrar</button>
+        <button id="c-signup" type="button" style="flex:1;padding:10px;border:none;border-radius:8px;background:#10b981;color:#fff;font-weight:600">Criar conta</button>
+      </div>
+    </form>
+
+    <div id="c-logged-box" style="display:none">
+      <p id="c-user-label" style="margin:0 0 12px;font-size:13px;color:#34d399;word-break:break-all"></p>
+      <button id="c-save" type="button" style="width:100%;padding:10px;border:none;border-radius:8px;background:#f59e0b;color:#111827;font-weight:700">Salvar na nuvem</button>
+      <button id="c-load" type="button" style="width:100%;margin-top:8px;padding:10px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:600">Baixar da nuvem</button>
+      <button id="c-logout" type="button" style="width:100%;margin-top:8px;padding:8px;border:1px solid #4b5563;border-radius:8px;background:transparent;color:#d1d5db">Sair da conta</button>
     </div>
-    <button id="c-save" style="width:100%;margin-top:8px;padding:10px;border:none;border-radius:8px;background:#f59e0b;color:#111827;font-weight:700">Salvar treinos agora</button>
-    <div style="display:flex;gap:8px;margin-top:8px">
-      <button id="c-logout" style="flex:1;padding:8px;border:1px solid #4b5563;border-radius:8px;background:transparent;color:#d1d5db">Sair</button>
-      <button id="c-close" style="flex:1;padding:8px;border:1px solid #4b5563;border-radius:8px;background:transparent;color:#d1d5db">Fechar</button>
-    </div>
+
+    <button id="c-close" type="button" style="width:100%;margin-top:10px;padding:8px;border:1px solid #4b5563;border-radius:8px;background:transparent;color:#d1d5db">Fechar</button>
     <p id="c-msg" style="margin:10px 0 0;font-size:12px;color:#9ca3af;min-height:16px"></p>
   </div>
 </div>
@@ -27,9 +71,37 @@
   const LOCAL_KEY = 'hipertrofia-v1';
   const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
 
+  const btn = document.getElementById('cloud-btn');
+  const modal = document.getElementById('cloud-modal');
+  const authForm = document.getElementById('c-auth-form');
+  const loggedBox = document.getElementById('c-logged-box');
+  const userLabel = document.getElementById('c-user-label');
+  const msg = document.getElementById('c-msg');
+  const email = document.getElementById('c-email');
+  const pass = document.getElementById('c-pass');
+
+  function showUser(user){
+    if (user) {
+      authForm.style.display = 'none';
+      loggedBox.style.display = 'block';
+      userLabel.textContent = 'Conectado como: ' + (user.email || 'usuário');
+    } else {
+      authForm.style.display = 'block';
+      loggedBox.style.display = 'none';
+      userLabel.textContent = '';
+    }
+  }
+
+  async function refreshSession(){
+    if (!sb) { showUser(null); return null; }
+    const { data: { session } } = await sb.auth.getSession();
+    showUser(session ? session.user : null);
+    return session ? session.user : null;
+  }
+
   async function syncUp(user){
     const raw = localStorage.getItem(LOCAL_KEY);
-    if (!raw) throw new Error('Sem dados locais em ' + LOCAL_KEY + '. Registre um treino primeiro.');
+    if (!raw) throw new Error('Sem dados locais ainda. Registre um treino primeiro.');
     if (!sb) throw new Error('Cliente Supabase não iniciado.');
     const { error } = await sb.from('user_data').upsert({
       user_id: user.id,
@@ -40,34 +112,30 @@
   }
 
   async function syncDown(user){
-    if (!sb) return;
+    if (!sb) throw new Error('Cliente Supabase não iniciado.');
     const { data, error } = await sb.from('user_data').select('data').eq('user_id', user.id).maybeSingle();
     if (error) throw new Error(error.message);
-    if (data && data.data) {
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(data.data));
-      location.reload();
-    }
+    if (!data || !data.data) throw new Error('Nenhum backup encontrado na nuvem.');
+    if (!confirm('Substituir os treinos deste aparelho pelo backup da nuvem?')) return;
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(data.data));
+    location.reload();
   }
 
-  const btn = document.getElementById('cloud-btn');
-  const modal = document.getElementById('cloud-modal');
-  const msg = document.getElementById('c-msg');
-  const email = document.getElementById('c-email');
-  const pass = document.getElementById('c-pass');
-
-  btn.onclick = () => modal.style.display = 'flex';
+  btn.onclick = async () => {
+    modal.style.display = 'flex';
+    msg.textContent = '';
+    await refreshSession();
+  };
   document.getElementById('c-close').onclick = () => modal.style.display = 'none';
 
-  document.getElementById('c-login').onclick = async () => {
+  authForm.onsubmit = async (e) => {
+    e.preventDefault();
     if (!sb) { msg.textContent = 'SDK do Supabase não carregou.'; return; }
     msg.textContent = 'Entrando...';
     const r = await sb.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
     if (r.error) { msg.textContent = r.error.message; return; }
-    msg.textContent = 'Login feito!';
-    if (r.data.user) {
-      try { await syncDown(r.data.user); }
-      catch (e) { msg.textContent = 'Login feito, mas erro ao baixar: ' + e.message; }
-    }
+    showUser(r.data.user);
+    msg.textContent = 'Conectado! Agora escolha Salvar ou Baixar da nuvem.';
   };
 
   document.getElementById('c-signup').onclick = async () => {
@@ -78,19 +146,29 @@
   };
 
   document.getElementById('c-save').onclick = async () => {
-    if (!sb) { msg.textContent = 'SDK do Supabase não carregou.'; return; }
     msg.textContent = 'Salvando...';
-    const { data: { user } } = await sb.auth.getUser();
+    const user = await refreshSession();
     if (!user) { msg.textContent = 'Faça login primeiro.'; return; }
     try { await syncUp(user); msg.textContent = 'Treinos salvos na nuvem!'; }
     catch (e) { msg.textContent = 'Erro ao salvar: ' + e.message; }
   };
 
+  document.getElementById('c-load').onclick = async () => {
+    msg.textContent = 'Baixando...';
+    const user = await refreshSession();
+    if (!user) { msg.textContent = 'Faça login primeiro.'; return; }
+    try { await syncDown(user); msg.textContent = 'Dados da nuvem carregados!'; }
+    catch (e) { msg.textContent = 'Erro ao baixar: ' + e.message; }
+  };
+
   document.getElementById('c-logout').onclick = async () => {
     if (!sb) return;
     await sb.auth.signOut();
+    showUser(null);
     msg.textContent = 'Você saiu da conta.';
   };
+
+  refreshSession();
 })();
 </script>
 </body></html>
